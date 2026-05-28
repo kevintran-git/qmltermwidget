@@ -113,6 +113,7 @@ class KONSOLEPRIVATE_EXPORT TerminalDisplay : public QQuickPaintedItem
    Q_PROPERTY(bool antialiasText        READ antialias       WRITE setAntialias)
    Q_PROPERTY(QStringList availableColorSchemes READ availableColorSchemes NOTIFY availableColorSchemesChanged)
    Q_PROPERTY(bool useFBORendering      READ useFBORendering WRITE setUseFBORendering)
+   Q_PROPERTY(qreal scrollSpeed         READ scrollSpeed     WRITE setScrollSpeed NOTIFY scrollSpeedChanged)
 
 public:
     /** Constructs a new terminal display widget with the specified parent. */
@@ -215,6 +216,11 @@ public:
     bool blinkingCursor() { return _hasBlinkingCursor; }
     /** Specifies whether or not the cursor blinks. */
     void setBlinkingCursor(bool blink);
+
+    /** Returns the scroll speed multiplier. */
+    qreal scrollSpeed() const { return _scrollSpeed; }
+    /** Sets the scroll speed multiplier. */
+    void setScrollSpeed(qreal speed);
 
     /** Specifies whether or not text can blink. */
     void setBlinkingTextEnabled(bool blink);
@@ -679,6 +685,7 @@ signals:
     void blinkingCursorStateChanged();
     void boldIntenseChanged();
     void italicEnabledChanged();
+    void scrollSpeedChanged();
 
 protected:
     bool event( QEvent * ) override;
@@ -939,6 +946,8 @@ private:
     QSize _size;
 
     qreal _opacity;
+    qreal _scrollSpeed;
+    double _keyScrollRemainder;
 
     QPixmap _backgroundImage;
     BackgroundMode _backgroundMode;
@@ -1080,6 +1089,7 @@ private:
     int m_width{0};
     int m_height{0};
     bool m_hidden{false};
+    double m_scrollRemainder{0.0};
 };
 
 }

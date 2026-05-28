@@ -411,6 +411,8 @@ TerminalDisplay::TerminalDisplay(QQuickItem *parent)
 ,_lineSpacing(0)
 ,_colorsInverted(false)
 ,_opacity(static_cast<qreal>(1))
+,_scrollSpeed(static_cast<qreal>(1.0))
+,_keyScrollRemainder(0.0)
 ,_backgroundMode(None)
 ,_filterChain(new TerminalImageFilterChain())
 ,_cursorShape(Emulation::KeyboardCursorShape::BlockCursor)
@@ -440,7 +442,7 @@ TerminalDisplay::TerminalDisplay(QQuickItem *parent)
 
   // create scroll bar for scrolling output up and down
   // set the scroll bar's slider to occupy the whole area of the scroll bar initially
-  _scrollBar = new ScrollBar();
+  _scrollBar = new ScrollBar(this);
   // since the contrast with the terminal background may not be enough,
   // the scrollbar should be auto-filled if not transient
   if (!_scrollBar->isTransient())
@@ -760,6 +762,14 @@ QColor TerminalDisplay::keyboardCursorColor() const
 void TerminalDisplay::setOpacity(qreal opacity)
 {
     _opacity = qBound(static_cast<qreal>(0), opacity, static_cast<qreal>(1));
+}
+
+void TerminalDisplay::setScrollSpeed(qreal speed)
+{
+    if (qFuzzyCompare(_scrollSpeed, speed))
+        return;
+    _scrollSpeed = speed;
+    emit scrollSpeedChanged();
 }
 
 void TerminalDisplay::setBackgroundImage(const QString& backgroundImage)
@@ -2902,12 +2912,19 @@ void TerminalDisplay::wheelEvent( QWheelEvent* ev )
 
         // QWheelEvent::angleDelta().y() gives rotation in eighths of a degree
         int wheelDegrees = ev->angleDelta().y() / 8;
-        int linesToScroll = abs(wheelDegrees) / 5;
 
-        QKeyEvent keyScrollEvent(QEvent::KeyPress,key,Qt::NoModifier);
+        // Scale simulated scrolling by the custom scroll speed multiplier
+        double baseLines = abs(wheelDegrees) / 5.0;
+        _keyScrollRemainder += baseLines * _scrollSpeed;
 
-        for (int i=0;i<linesToScroll;i++)
-            emit keyPressedSignal(&keyScrollEvent, false);
+        int linesToScroll = static_cast<int>(_keyScrollRemainder);
+        if (linesToScroll > 0)
+        {
+            _keyScrollRemainder -= linesToScroll;
+            QKeyEvent keyScrollEvent(QEvent::KeyPress, key, Qt::NoModifier);
+            for (int i = 0; i < linesToScroll; i++)
+                emit keyPressedSignal(&keyScrollEvent, false);
+        }
     }
   }
   else
@@ -4015,25 +4032,48 @@ void ScrollBar::handleEvent(QEvent* event)
     }
 
     // Prefer pixelDelta for smooth/trackpad scrolling, fall back to angleDelta
-    int deltaY = wheel->pixelDelta().y();
+    double deltaY = wheel->pixelDelta().y();
+    bool isPixel = true;
     if (deltaY == 0) {
         deltaY = wheel->angleDelta().y();
+        isPixel = false;
     }
     if (deltaY == 0) {
         return;
     }
 
-    // Qt uses positive delta for scrolling up (towards the user), which is a
-    // smaller scrollbar value.
-    const int steps = deltaY / 120; // 120 == 15 deg * 8
-    int stepCount = steps != 0 ? steps : (deltaY > 0 ? 1 : -1);
-
-    int increment = m_singleStep * stepCount;
-    if (wheel->modifiers() & Qt::ControlModifier) {
-        increment = (m_pageStep ? m_pageStep : m_singleStep) * stepCount;
+    // Get the scroll speed from the parent TerminalDisplay
+    qreal speed = 1.0;
+    auto *display = qobject_cast<TerminalDisplay*>(parent());
+    if (display) {
+        speed = display->scrollSpeed();
     }
 
-    setValue(m_value - increment);
+    // Compute lines to scroll from this delta
+    double linesToScroll = 0.0;
+    if (isPixel) {
+        // Trackpad/smooth pixel scrolling. ~20.0 pixels per line is standard on macOS/X11
+        linesToScroll = (deltaY / 20.0) * speed;
+    } else {
+        // Traditional wheel scrolling. 120.0 units is one notch (1 line)
+        linesToScroll = (deltaY / 120.0) * speed;
+    }
+
+    // Accumulate fractional scroll lines
+    m_scrollRemainder += linesToScroll;
+
+    // Retrieve the integer number of lines to scroll
+    int intScroll = static_cast<int>(m_scrollRemainder);
+    if (intScroll != 0) {
+        m_scrollRemainder -= intScroll;
+
+        int increment = m_singleStep * intScroll;
+        if (wheel->modifiers() & Qt::ControlModifier) {
+            increment = (m_pageStep ? m_pageStep : m_singleStep) * intScroll;
+        }
+
+        setValue(m_value - increment);
+    }
     wheel->accept();
 }
 

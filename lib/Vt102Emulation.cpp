@@ -29,6 +29,9 @@
 #include <cstdio>
 #include <unistd.h>
 
+#include <QApplication>
+#include <QClipboard>
+
 // Qt
 #include <QEvent>
 #include <QKeyEvent>
@@ -404,6 +407,30 @@ void Vt102Emulation::processWindowAttributeChange()
   // 0x07 or 0x92. Note that as control characters in OSC text parts are
   // ignored, only the second char in ST ("\e\\") is appended to tokenBuffer.
   QString newValue = QString::fromWCharArray(tokenBuffer + i + 1, tokenBufferPos-i-2);
+
+  if (attributeToChange == 52)
+  {
+      int semi = newValue.indexOf(';');
+      if (semi >= 0) {
+          QString selector = newValue.left(semi);
+          QString b64 = newValue.mid(semi + 1);
+          if (b64 != "?") {
+              b64.remove('\n').remove('\r').remove('\t').remove(' ');
+              QByteArray decodedBytes = QByteArray::fromBase64(b64.toUtf8());
+              QString decodedText = QString::fromUtf8(decodedBytes);
+              QClipboard* clipboard = QApplication::clipboard();
+              if (clipboard) {
+                  if (selector.contains('p') && clipboard->supportsSelection()) {
+                      clipboard->setText(decodedText, QClipboard::Selection);
+                  }
+                  if (selector.contains('c') || selector.isEmpty()) {
+                      clipboard->setText(decodedText, QClipboard::Clipboard);
+                  }
+              }
+          }
+      }
+      return;
+  }
 
   _pendingTitleUpdates[attributeToChange] = newValue;
   _titleUpdateTimer->start(20);

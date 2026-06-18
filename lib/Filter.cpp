@@ -144,6 +144,11 @@ TerminalImageFilterChain::TerminalImageFilterChain()
 : _buffer(nullptr)
 , _linePositions(nullptr)
 {
+    UrlFilter* urlFilter = new UrlFilter();
+    addFilter(urlFilter);
+    QObject::connect(urlFilter, &UrlFilter::activated, [](const QUrl& url, bool) {
+        QDesktopServices::openUrl(url);
+    });
 }
 
 TerminalImageFilterChain::~TerminalImageFilterChain()

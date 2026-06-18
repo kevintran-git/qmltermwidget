@@ -535,6 +535,9 @@ public slots:
 
     /** Copies the selected text to the clipboard. */
     void copyClipboard();
+    
+    void matchFound(int startColumn, int startLine, int endColumn, int endLine);
+    void noMatchFound();
     /**
      * Pastes the content of the clipboard into the
      * display.

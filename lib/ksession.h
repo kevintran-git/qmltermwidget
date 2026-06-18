@@ -70,10 +70,6 @@ public:
     QString getShellProgram() const;
     QStringList getShellProgramArgs() const;
 
-    // History size for scrolling
-    void setHistorySize(int lines); //infinite if lines < 0
-    int historySize() const;
-
     QString getHistory() const;
 
     // Sets whether flow control is enabled
@@ -135,6 +131,10 @@ signals:
     void noMatchFound();
 
 public slots:
+    // History size for scrolling
+    void setHistorySize(int lines); //infinite if lines < 0
+    int historySize() const;
+
     /*! Set named key binding for given widget
      */
     void setKeyBindings(const QString & kb);

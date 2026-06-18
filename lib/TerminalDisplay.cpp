@@ -3814,6 +3814,10 @@ void TerminalDisplay::setSession(KSession * session)
                     m_session, SIGNAL(termLostFocus()));
         connect(this, SIGNAL(keyPressedSignal(QKeyEvent *, bool)),
                 m_session, SIGNAL(termKeyPressed(QKeyEvent *, bool)));
+        connect(m_session, SIGNAL(matchFound(int,int,int,int)),
+                this, SLOT(matchFound(int,int,int,int)));
+        connect(m_session, SIGNAL(noMatchFound()),
+                this, SLOT(noMatchFound()));
 
         m_session->addView(this);
 
@@ -3827,6 +3831,23 @@ void TerminalDisplay::setSession(KSession * session)
 KSession* TerminalDisplay::getSession()
 {
     return m_session;
+}
+
+void TerminalDisplay::matchFound(int startColumn, int startLine, int endColumn, int endLine)
+{
+    if (!_screenWindow)
+        return;
+    _screenWindow->scrollTo(startLine);
+    _screenWindow->setTrackOutput(false);
+    _screenWindow->notifyOutputChanged();
+    _screenWindow->setSelectionStart(startColumn, startLine - _screenWindow->currentLine(), false);
+    _screenWindow->setSelectionEnd(endColumn, endLine - _screenWindow->currentLine());
+}
+
+void TerminalDisplay::noMatchFound()
+{
+    if (_screenWindow)
+        _screenWindow->clearSelection();
 }
 
 QStringList TerminalDisplay::availableColorSchemes()

@@ -42,6 +42,8 @@ KSession::KSession(QObject *parent) :
     connect(m_session, SIGNAL(finished()), this, SLOT(sessionFinished()));
     connect(m_session, SIGNAL(titleChanged()), this, SIGNAL(titleChanged()));
     connect(m_session, SIGNAL(stateChanged(int)), this, SLOT(sessionStateChanged(int)));
+    connect(m_session->emulation(), SIGNAL(oscReceived(int,QString)),
+            this, SIGNAL(oscReceived(int,QString)));
 }
 
 KSession::~KSession()

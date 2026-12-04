@@ -133,6 +133,11 @@ signals:
     void bell();
     /** New output arrived. Emitted at most twice per second. */
     void activity();
+    /**
+     * A program sent a status report (code 7501) or a notification or
+     * progress update (code 9). @p text is the body of the sequence.
+     */
+    void oscReceived(int code, const QString &text);
 
     void matchFound(int startColumn, int startLine, int endColumn, int endLine);
     void noMatchFound();

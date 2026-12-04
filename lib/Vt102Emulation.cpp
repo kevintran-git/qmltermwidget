@@ -417,6 +417,21 @@ void Vt102Emulation::processWindowAttributeChange()
       return;
   }
 
+  if (attributeToChange == 7501 || attributeToChange == 9)
+  {
+      // 7501: a program reports what it is doing (working, blocked, done...).
+      // 9: desktop notification text, or "4;state;percent" progress.
+      // Both are interpreted by whoever shows the session.
+      if (attributeToChange == 7501 && newValue.trimmed() == QLatin1String("?"))
+      {
+          // Feature query: answered with the same body.
+          sendString("\033]7501;?\033\\");
+          return;
+      }
+      emit oscReceived(attributeToChange, newValue);
+      return;
+  }
+
   if (attributeToChange == 52)
   {
       int semi = newValue.indexOf(';');

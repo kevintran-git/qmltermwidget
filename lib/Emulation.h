@@ -393,6 +393,12 @@ signals:
   void titleChanged(int title,const QString& newTitle);
 
   /**
+   * Emitted for operating system commands that are passed on unchanged
+   * for the application to interpret (program status and notifications).
+   */
+  void oscReceived(int code, const QString& text);
+
+  /**
    * Emitted when the program running in the terminal changes the
    * screen size.
    */

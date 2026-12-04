@@ -147,7 +147,14 @@ TerminalImageFilterChain::TerminalImageFilterChain()
     UrlFilter* urlFilter = new UrlFilter();
     addFilter(urlFilter);
     QObject::connect(urlFilter, &UrlFilter::activated, [](const QUrl& url, bool) {
-        QDesktopServices::openUrl(url);
+        // Terminal output is untrusted: only hand ordinary web and mail links to
+        // the system, never file:// or application-specific schemes.
+        static const QStringList allowedSchemes = {
+            QStringLiteral("http"), QStringLiteral("https"),
+            QStringLiteral("ftp"), QStringLiteral("mailto")
+        };
+        if (url.isValid() && allowedSchemes.contains(url.scheme().toLower()))
+            QDesktopServices::openUrl(url);
     });
 }
 

@@ -2307,9 +2307,13 @@ void TerminalDisplay::mousePressEvent(QMouseEvent* ev)
         emit mouseSignal( 0, charColumn + 1, charLine + 1 +_scrollBar->value() -_scrollBar->maximum() , 0);
       }
 
-      Filter::HotSpot *spot = _filterChain->hotSpotAt(charLine, charColumn);
-      if (spot && spot->type() == Filter::HotSpot::Link)
-          spot->activate(QLatin1String("click-action"));
+      // Links open on Cmd+click (macOS) or Ctrl+click, so that plain clicks
+      // used to focus the window or start a selection never launch a browser.
+      if (ev->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)) {
+          Filter::HotSpot *spot = _filterChain->hotSpotAt(charLine, charColumn);
+          if (spot && spot->type() == Filter::HotSpot::Link)
+              spot->activate(QLatin1String("click-action"));
+      }
     }
   }
   else if ( ev->button() == Qt::MiddleButton )

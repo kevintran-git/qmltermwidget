@@ -33,6 +33,7 @@
 // Konsole
 #include "KeyboardTranslator.h"
 #include "HistorySearch.h"
+#include "Vt102Emulation.h"
 
 KSession::KSession(QObject *parent) :
     QObject(parent), m_session(createSession(""))
@@ -40,6 +41,7 @@ KSession::KSession(QObject *parent) :
     connect(m_session, SIGNAL(started()), this, SIGNAL(started()));
     connect(m_session, SIGNAL(finished()), this, SLOT(sessionFinished()));
     connect(m_session, SIGNAL(titleChanged()), this, SIGNAL(titleChanged()));
+    connect(m_session, SIGNAL(stateChanged(int)), this, SLOT(sessionStateChanged(int)));
 }
 
 KSession::~KSession()
@@ -93,6 +95,9 @@ Konsole::Session *KSession::createSession(QString name)
     session->setDarkBackground(true);
 
     session->setKeyBindings("");
+
+    // Needed for output to be reported through stateChanged().
+    session->setMonitorActivity(true);
 
     return session;
 }
@@ -263,6 +268,36 @@ void KSession::sendKey(int rep, int key, int mod) const
 void KSession::clearScreen()
 {
     m_session->emulation()->clearEntireScreen();
+}
+
+void KSession::clearScrollback()
+{
+    m_session->emulation()->clearScreenAndHistory();
+    // Ask an idle shell to draw its prompt again.
+    if (!hasActiveProcess())
+        m_session->sendText(QStringLiteral("\x0c"));
+}
+
+void KSession::setNaturalTextEditing(bool enabled)
+{
+    Vt102Emulation::setNaturalTextEditing(enabled);
+}
+
+void KSession::setOptionAsMeta(bool enabled)
+{
+    Vt102Emulation::setOptionAsMeta(enabled);
+}
+
+void KSession::sessionStateChanged(int state)
+{
+    if (state == NOTIFYBELL) {
+        emit bell();
+    } else if (state == NOTIFYACTIVITY) {
+        if (!m_lastActivity.isValid() || m_lastActivity.elapsed() > 500) {
+            m_lastActivity.start();
+            emit activity();
+        }
+    }
 }
 
 void KSession::search(const QString &regexp, int startLine, int startColumn, bool forwards)

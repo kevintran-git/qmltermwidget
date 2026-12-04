@@ -33,6 +33,8 @@ class TerminalDisplay;
 class Session;
 }
 
+#include <QElapsedTimer>
+
 class KSession : public QObject
 {
     Q_OBJECT
@@ -127,6 +129,11 @@ signals:
 
     void initialWorkingDirectoryChanged();
 
+    /** The terminal bell rang. */
+    void bell();
+    /** New output arrived. Emitted at most twice per second. */
+    void activity();
+
     void matchFound(int startColumn, int startLine, int endColumn, int endLine);
     void noMatchFound();
 
@@ -160,6 +167,15 @@ public slots:
 
     void clearScreen();
 
+    // Clears the screen and the scrollback, like Cmd+K in other terminals.
+    void clearScrollback();
+
+    // macOS: Option/Command + arrows and Backspace work by word and by line.
+    // These apply to every session.
+    void setNaturalTextEditing(bool enabled);
+    // macOS: Option + key sends Esc + key.
+    void setOptionAsMeta(bool enabled);
+
     // Search history
     void search(const QString &regexp, int startLine = 0, int startColumn = 0, bool forwards = true );
 
@@ -172,6 +188,7 @@ public slots:
 protected slots:
     void sessionFinished();
     void selectionChanged(bool textSelected);
+    void sessionStateChanged(int state);
 
 private slots:
     Konsole::Session* createSession(QString name);
@@ -183,6 +200,7 @@ private:
     QString m_shellProgram;
     QStringList m_shellArgs;
     Konsole::Session *m_session;
+    QElapsedTimer m_lastActivity;
 
 };
 

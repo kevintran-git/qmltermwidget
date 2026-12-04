@@ -24,6 +24,7 @@
 #define SCREEN_H
 
 // Qt
+#include <QList>
 #include <QRect>
 #include <QSet>
 #include <QTextStream>
@@ -403,6 +404,18 @@ public:
     { return columns; }
     /** Return the number of lines in the history buffer. */
     int getHistLines() const;
+
+    /** Remembers the line the cursor is on as a prompt mark. */
+    void addMark();
+    /** Forgets all prompt marks. */
+    void clearMarks();
+    /**
+     * Returns the line (counted from the start of the history) of the closest
+     * mark above @p line, or -1 if there is none.
+     */
+    int previousMark(int line) const;
+    /** Like previousMark(), but for the closest mark below @p line. */
+    int nextMark(int line) const;
     /**
      * Sets the type of storage used to keep lines in the history.
      * If @p copyPreviousScroll is true then the contents of the previous
@@ -647,6 +660,11 @@ private:
     QRect _lastScrolledRegion;
 
     int _droppedLines;
+
+    // Prompt marks, stored as absolute line numbers (counting every line that
+    // was ever dropped from a full history) so they survive scrolling.
+    qint64 _totalDroppedLines = 0;
+    QList<qint64> _marks;
 
     QVarLengthArray<LineProperty,64> lineProperties;
 

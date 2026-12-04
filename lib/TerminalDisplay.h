@@ -111,6 +111,7 @@ class KONSOLEPRIVATE_EXPORT TerminalDisplay : public QQuickPaintedItem
    Q_PROPERTY(bool fullCursorHeight     READ fullCursorHeight WRITE setFullCursorHeight NOTIFY fullCursorHeightChanged)
    Q_PROPERTY(bool blinkingCursor       READ blinkingCursor   WRITE setBlinkingCursor NOTIFY blinkingCursorStateChanged)
    Q_PROPERTY(bool antialiasText        READ antialias       WRITE setAntialias)
+   Q_PROPERTY(bool copyOnSelect         MEMBER _copyOnSelect)
    Q_PROPERTY(QStringList availableColorSchemes READ availableColorSchemes NOTIFY availableColorSchemesChanged)
    Q_PROPERTY(bool useFBORendering      READ useFBORendering WRITE setUseFBORendering)
    Q_PROPERTY(qreal scrollSpeed         READ scrollSpeed     WRITE setScrollSpeed NOTIFY scrollSpeedChanged)
@@ -176,6 +177,13 @@ public:
      * Scroll to the bottom of the terminal (reset scrolling).
      */
     void scrollToEnd();
+
+    /** Scrolls to the closest prompt above the top of the view. */
+    Q_INVOKABLE void scrollToPreviousMark();
+    /** Scrolls to the closest prompt below the top of the view, or to the end. */
+    Q_INVOKABLE void scrollToNextMark();
+    /** Returns the currently selected text, or an empty string. */
+    Q_INVOKABLE QString selectedText() const;
 
     /**
      * Returns the display's filter chain.  When the image for the display is updated,
@@ -672,6 +680,11 @@ signals:
 	void termLostFocus();
 
     void notifyBell(const QString& bell);
+    /**
+     * Emitted when a word that is not a link is clicked with Command or
+     * Control held, so that the application can open it if it is a file.
+     */
+    void wordClicked(const QString& word);
     void usesMouseChanged();
 
     // QMLTermWidget
@@ -911,6 +924,9 @@ private:
     ScrollBar* _scrollBar;
     QTermWidget::ScrollBarPosition _scrollbarLocation;
     QString     _wordCharacters;
+    bool        _copyOnSelect = false;
+    QString wordAt(int column, int line) const;
+    void scrollToMark(bool previous);
     int         _bellMode;
 
     bool _blinking;   // hide text in paintEvent

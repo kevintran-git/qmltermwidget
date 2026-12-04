@@ -147,6 +147,15 @@ void Emulation::clearHistory()
 {
     _screen[0]->setScroll( _screen[0]->getScroll() , false );
 }
+void Emulation::clearScreenAndHistory()
+{
+    clearHistory();
+    _screen[0]->clearMarks();
+    _currentScreen->clearEntireScreen();
+    _currentScreen->setCursorYX(1, 1);
+    bufferedUpdate();
+}
+
 void Emulation::setHistory(const HistoryType& t)
 {
   _screen[0]->setScroll(t);

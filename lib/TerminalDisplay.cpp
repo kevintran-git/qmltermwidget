@@ -22,6 +22,7 @@
 
 // Own
 #include "TerminalDisplay.h"
+#include "Screen.h"
 
 // C++
 #include <cmath>
@@ -401,7 +402,7 @@ TerminalDisplay::TerminalDisplay(QQuickItem *parent)
 ,_preserveLineBreaks(false)
 ,_columnSelectionMode(false)
 ,_scrollbarLocation(QTermWidget::NoScrollBar)
-,_wordCharacters(QLatin1String(":@-./_~"))
+,_wordCharacters(QLatin1String(":@-./_~?&=%+#"))
 ,_bellMode(SystemBeepBell)
 ,_blinking(false)
 ,_hasBlinker(false)
@@ -2232,6 +2233,80 @@ void TerminalDisplay::scrollToEnd()
   _screenWindow->setTrackOutput( _screenWindow->atEndOfOutput() );
 }
 
+void TerminalDisplay::scrollToMark(bool previous)
+{
+  if ( !_screenWindow || !_screenWindow->screen() )
+      return;
+
+  const int current = _screenWindow->currentLine();
+  const int target = previous ? _screenWindow->screen()->previousMark(current)
+                              : _screenWindow->screen()->nextMark(current);
+  if (target >= 0)
+      _scrollBar->setValue( std::min(target, _scrollBar->maximum()) );
+  else if (!previous)
+      _scrollBar->setValue( _scrollBar->maximum() );
+}
+
+QString TerminalDisplay::selectedText() const
+{
+  return _screenWindow ? _screenWindow->selectedText(true) : QString();
+}
+
+void TerminalDisplay::scrollToPreviousMark()
+{
+  scrollToMark(true);
+}
+
+void TerminalDisplay::scrollToNextMark()
+{
+  scrollToMark(false);
+}
+
+QString TerminalDisplay::wordAt(int column, int line) const
+{
+  if ( !_image || column < 0 || column >= _usedColumns || line < 0 || line >= _usedLines )
+      return QString();
+
+  const QChar wordClass = QLatin1Char('a');
+  int start = loc(column, line);
+  if ( start >= _imageSize || charClass(_image[start]) != wordClass )
+      return QString();
+  int end = start;
+
+  auto wrapped = [this](int y) {
+      return y >= 0 && y < _lineProperties.size() && (_lineProperties[y] & LINE_WRAPPED);
+  };
+
+  int x = column;
+  int y = line;
+  while ( (x > 0 || (y > 0 && wrapped(y - 1))) && start > 0
+          && charClass(_image[start - 1]) == wordClass )
+  {
+      start--;
+      if (x > 0) x--; else { x = _usedColumns - 1; y--; }
+  }
+
+  x = column;
+  y = line;
+  while ( (x < _usedColumns - 1 || (y < _usedLines - 1 && wrapped(y))) && end + 1 < _imageSize
+          && charClass(_image[end + 1]) == wordClass )
+  {
+      end++;
+      if (x < _usedColumns - 1) x++; else { x = 0; y++; }
+  }
+
+  QString word;
+  for (int i = start; i <= end; i++)
+  {
+      if (_image[i].rendition & RE_EXTENDED_CHAR)
+          continue;
+      const char32_t character = char32_t(_image[i].character);
+      if (character != 0)
+          word += QString::fromUcs4(&character, 1);
+  }
+  return word;
+}
+
 void TerminalDisplay::setScrollBarPosition(QTermWidget::ScrollBarPosition position)
 {
   if (_scrollbarLocation == position)
@@ -2311,8 +2386,13 @@ void TerminalDisplay::mousePressEvent(QMouseEvent* ev)
       // used to focus the window or start a selection never launch a browser.
       if (ev->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)) {
           Filter::HotSpot *spot = _filterChain->hotSpotAt(charLine, charColumn);
-          if (spot && spot->type() == Filter::HotSpot::Link)
+          if (spot && spot->type() == Filter::HotSpot::Link) {
               spot->activate(QLatin1String("click-action"));
+          } else {
+              const QString word = wordAt(charColumn, charLine);
+              if (!word.isEmpty())
+                  emit wordClicked(word);
+          }
       }
     }
   }
@@ -3193,6 +3273,10 @@ void TerminalDisplay::setSelection(const QString& t)
     if (QApplication::clipboard()->supportsSelection())
     {
         QApplication::clipboard()->setText(t, QClipboard::Selection);
+    }
+    if (_copyOnSelect && !t.isEmpty())
+    {
+        QApplication::clipboard()->setText(t, QClipboard::Clipboard);
     }
 }
 

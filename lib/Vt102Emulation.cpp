@@ -408,6 +408,15 @@ void Vt102Emulation::processWindowAttributeChange()
   // ignored, only the second char in ST ("\e\\") is appended to tokenBuffer.
   QString newValue = QString::fromWCharArray(tokenBuffer + i + 1, tokenBufferPos-i-2);
 
+  if (attributeToChange == 133)
+  {
+      // Shell integration: "A" marks the start of a prompt.
+      _shellReportsPrompts = true;
+      if (newValue.startsWith(QLatin1Char('A')))
+          _screen[0]->addMark();
+      return;
+  }
+
   if (attributeToChange == 52)
   {
       int semi = newValue.indexOf(';');
@@ -1057,8 +1066,85 @@ QKeyEvent * Vt102Emulation::remapKeyModifiersForMac(QKeyEvent *event) {
                       event->text(), event->isAutoRepeat(), event->count());
 }
 
+bool Vt102Emulation::s_naturalTextEditing = false;
+bool Vt102Emulation::s_optionAsMeta = false;
+
+void Vt102Emulation::setNaturalTextEditing(bool enabled)
+{
+    s_naturalTextEditing = enabled;
+}
+
+void Vt102Emulation::setOptionAsMeta(bool enabled)
+{
+    s_optionAsMeta = enabled;
+}
+
 void Vt102Emulation::sendKeyEvent(QKeyEvent* origEvent, bool fromPaste)
 {
+    if (!fromPaste && origEvent->key() != 0)
+    {
+        // Without shell integration, the line on which Return is pressed is
+        // the best guess for where a prompt was.
+        if (!_shellReportsPrompts && !getMode(MODE_AppScreen)
+            && (origEvent->key() == Qt::Key_Return || origEvent->key() == Qt::Key_Enter))
+        {
+            _screen[0]->addMark();
+        }
+
+#if defined(Q_OS_MAC)
+        const Qt::KeyboardModifiers pressed = origEvent->modifiers()
+            & (Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+        // The modifier Qt reports for the Command key depends on this attribute.
+        const Qt::KeyboardModifier commandModifier =
+            QCoreApplication::testAttribute(Qt::AA_MacDontSwapCtrlAndMeta) ? Qt::MetaModifier
+                                                                           : Qt::ControlModifier;
+        QByteArray sequence;
+        if (s_naturalTextEditing)
+        {
+            if (pressed == Qt::AltModifier)
+            {
+                switch (origEvent->key()) {
+                case Qt::Key_Left:      sequence = "\033b";    break; // back one word
+                case Qt::Key_Right:     sequence = "\033f";    break; // forward one word
+                case Qt::Key_Backspace: sequence = "\033\177"; break; // delete word before
+                case Qt::Key_Delete:    sequence = "\033d";    break; // delete word after
+                default: break;
+                }
+            }
+            else if (pressed == commandModifier)
+            {
+                switch (origEvent->key()) {
+                case Qt::Key_Left:      sequence = "\001"; break; // start of line
+                case Qt::Key_Right:     sequence = "\005"; break; // end of line
+                case Qt::Key_Backspace: sequence = "\025"; break; // delete to start of line
+                case Qt::Key_Delete:    sequence = "\013"; break; // delete to end of line
+                default: break;
+                }
+            }
+        }
+        if (sequence.isEmpty() && s_optionAsMeta
+            && (pressed & ~Qt::ShiftModifier) == Qt::AltModifier)
+        {
+            const int key = origEvent->key();
+            if (key >= Qt::Key_A && key <= Qt::Key_Z)
+            {
+                const char letter = char((pressed & Qt::ShiftModifier) ? key : key + 0x20);
+                sequence = QByteArray("\033") + letter;
+            }
+            else if (key > Qt::Key_Space && key <= Qt::Key_AsciiTilde)
+            {
+                sequence = QByteArray("\033") + char(key);
+            }
+        }
+        if (!sequence.isEmpty())
+        {
+            Q_EMIT outputFromKeypressEvent();
+            Q_EMIT sendData(sequence.constData(), sequence.length());
+            return;
+        }
+#endif
+    }
+
 #if defined(Q_OS_MAC)
     QScopedPointer<QKeyEvent> event(remapKeyModifiersForMac(origEvent));
 #else

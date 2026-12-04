@@ -95,6 +95,17 @@ public slots:
   void sendString(const char*,int length = -1) override;
   void sendText(const QString& text) override;
   void sendKeyEvent(QKeyEvent*, bool fromPaste) override;
+
+public:
+  /**
+   * macOS: Option/Command + arrows and Backspace move and delete by word and
+   * by line, like in native text fields. Applies to every session.
+   */
+  static void setNaturalTextEditing(bool enabled);
+  /** macOS: Option + key sends Esc + key instead of a special character. */
+  static void setOptionAsMeta(bool enabled);
+
+public slots:
   void sendMouseEvent(int buttons, int column, int line, int eventType) override;
   virtual void focusLost();
   virtual void focusGained();
@@ -111,6 +122,11 @@ private slots:
   void updateTitle();
 
 private:
+  static bool s_naturalTextEditing;
+  static bool s_optionAsMeta;
+  // Set once the shell reports its prompts itself (OSC 133).
+  bool _shellReportsPrompts = false;
+
   wchar_t applyCharset(wchar_t c);
   void setCharset(int n, int cs);
   void useCharset(int n);

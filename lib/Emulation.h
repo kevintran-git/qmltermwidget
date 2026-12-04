@@ -175,6 +175,8 @@ public:
   const HistoryType& history() const;
   /** Clears the history scroll. */
   void clearHistory();
+  /** Clears the scrollback, the visible screen and all prompt marks. */
+  void clearScreenAndHistory();
 
   /**
    * Copies the output history from @p startLine to @p endLine

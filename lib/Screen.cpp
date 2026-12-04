@@ -1461,7 +1461,10 @@ void Screen::addHistLine()
         // If the history is full, increment the count
         // of dropped lines
         if ( newHistLines == oldHistLines )
+        {
             _droppedLines++;
+            _totalDroppedLines++;
+        }
 
         // Adjust selection for the new point of reference
         if (newHistLines > oldHistLines)
@@ -1499,6 +1502,44 @@ void Screen::addHistLine()
         }
     }
 
+}
+
+void Screen::addMark()
+{
+    const qint64 mark = _totalDroppedLines + getHistLines() + cuY;
+    // Marks below the new one are stale (the screen was cleared).
+    while (!_marks.isEmpty() && _marks.last() >= mark)
+        _marks.removeLast();
+    _marks.append(mark);
+    if (_marks.size() > 10000)
+        _marks.removeFirst();
+}
+
+void Screen::clearMarks()
+{
+    _marks.clear();
+}
+
+int Screen::previousMark(int line) const
+{
+    for (int i = _marks.size() - 1; i >= 0; i--) {
+        const qint64 markLine = _marks.at(i) - _totalDroppedLines;
+        if (markLine < 0)
+            break;
+        if (markLine < line)
+            return int(markLine);
+    }
+    return -1;
+}
+
+int Screen::nextMark(int line) const
+{
+    for (int i = 0; i < _marks.size(); i++) {
+        const qint64 markLine = _marks.at(i) - _totalDroppedLines;
+        if (markLine > line)
+            return int(markLine);
+    }
+    return -1;
 }
 
 int Screen::getHistLines() const

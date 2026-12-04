@@ -163,6 +163,12 @@ public slots:
     // Search history
     void search(const QString &regexp, int startLine = 0, int startColumn = 0, bool forwards = true );
 
+    // Search history for plain text (not a regular expression), wrapping around.
+    // A startLine outside the history starts from the beginning when searching
+    // forwards and from the end when searching backwards.
+    // Emits matchFound() or noMatchFound().
+    void find(const QString &text, int startLine, int startColumn, bool forwards, bool caseSensitive = false);
+
 protected slots:
     void sessionFinished();
     void selectionChanged(bool textSelected);

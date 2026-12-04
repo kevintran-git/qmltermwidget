@@ -278,6 +278,38 @@ void KSession::search(const QString &regexp, int startLine, int startColumn, boo
     history->search();
 }
 
+void KSession::find(const QString &text, int startLine, int startColumn, bool forwards, bool caseSensitive)
+{
+    const int lineCount = m_session->emulation()->lineCount();
+    if (text.isEmpty() || lineCount <= 0) {
+        emit noMatchFound();
+        return;
+    }
+
+    const bool outOfRange = startLine < 0 || startLine >= lineCount;
+    // Searching backwards from the very first cell has nothing before it: wrap.
+    const bool atOrigin = !forwards && startLine == 0 && startColumn == 0;
+    if (outOfRange || atOrigin) {
+        startLine = forwards ? 0 : lineCount - 1;
+        // -1 means "up to the end of the line" for backwards searches.
+        startColumn = forwards ? 0 : -1;
+    }
+
+    const QRegularExpression::PatternOptions options = caseSensitive
+        ? QRegularExpression::NoPatternOption
+        : QRegularExpression::CaseInsensitiveOption;
+
+    HistorySearch *history = new HistorySearch(QPointer<Emulation>(m_session->emulation()),
+                                               QRegularExpression(QRegularExpression::escape(text), options),
+                                               forwards,
+                                               startColumn,
+                                               startLine,
+                                               this);
+    connect( history, SIGNAL(matchFound(int,int,int,int)), this, SIGNAL(matchFound(int,int,int,int)));
+    connect( history, SIGNAL(noMatchFound()), this, SIGNAL(noMatchFound()));
+    history->search();
+}
+
 void KSession::setFlowControlEnabled(bool enabled)
 {
     m_session->setFlowControlEnabled(enabled);

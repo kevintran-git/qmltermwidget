@@ -72,6 +72,14 @@
 #include "ScreenWindow.h"
 #include "TerminalCharacterDecoder.h"
 
+// "Monospace" is not a real family on macOS; asking for it makes Qt populate
+// every font family alias, which costs hundreds of milliseconds at startup.
+#ifdef Q_OS_MACOS
+#define DEFAULT_DISPLAY_FONT_FAMILY "Menlo"
+#else
+#define DEFAULT_DISPLAY_FONT_FAMILY "Monospace"
+#endif
+
 using namespace Konsole;
 using namespace Qt::Literals::StringLiterals;
 
@@ -418,7 +426,7 @@ TerminalDisplay::TerminalDisplay(QQuickItem *parent)
 ,_cursorShape(Emulation::KeyboardCursorShape::BlockCursor)
 ,mMotionAfterPasting(NoMoveScreenWindow)
 ,_confirmMultilinePaste(false)
-,m_font("Monospace", 12)
+,m_font(QStringLiteral(DEFAULT_DISPLAY_FONT_FAMILY), 12)
 ,m_color_role(QPalette::Window)
 ,m_full_cursor_height(false)
 ,_leftBaseMargin(1)
